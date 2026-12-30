@@ -5,10 +5,12 @@ A private job desk for up to 4 people. Each morning a scheduled Claude run finds
 | Part | Where |
 |---|---|
 | Web app (`site/`) | GitHub Pages |
-| Sign-in, database, Telegram messages | Supabase (`supabase/functions/`) |
+| Sign-in, database, Telegram messages | Supabase |
 | Morning search, matching and resumes | A scheduled task in Claude |
 
 This repo holds no personal data and no secret keys. The values in `site/config.js` are meant to be public.
+
+The server functions and database rules live in the Supabase project.
 
 Publish: Settings > Pages > Source: **GitHub Actions**, then run **Publish site** under Actions.
 

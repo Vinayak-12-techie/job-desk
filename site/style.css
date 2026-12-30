@@ -34,3 +34,5 @@ textarea{resize:vertical}label{display:grid;gap:5px;font-size:14px;font-weight:6
 footer{padding-block:28px 48px;color:var(--mute);font-size:14px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 @media(max-width:600px){.tools input{flex-basis:100%}.tools button{flex:1;justify-content:center}}
+.check{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:400;min-height:44px}.check input{width:22px;height:22px;min-height:0;flex:none}
+#people+nav{margin-top:14px}#people:empty+nav{margin-top:22px}

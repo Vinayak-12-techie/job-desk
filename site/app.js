@@ -12,7 +12,7 @@ const STAGES = ['New', 'Shortlist', 'Applied', 'Interview', 'Offer', 'Closed'], 
 const TIER = { strong: 'Strong fit', good: 'Good fit', reach: 'Reach' };
 
 const store = openStore(config);
-let me = null, jobs = [], run = null, tab = 'New', open = null, view = 'desk', query = '', busy = '', note = '', drafts = {}, errs = {}, adding = false;
+let me = null, jobs = [], run = null, tab = 'New', open = null, view = 'desk', query = '', busy = '', note = '', drafts = {}, errs = {}, adding = false, board = [], person = '';
 
 const say = t => { $('today').textContent = t };
 const button = (textContent, on, cls = '') => el('button', { type: 'button', textContent, cls, on });
@@ -21,7 +21,7 @@ const copy = (t, b) => navigator.clipboard.writeText(t).then(() => { const o = b
 
 /* ---------- sign in ---------- */
 function auth() {
-  $('tabs').replaceChildren(); $('run').textContent = '';
+  $('tabs').replaceChildren(); $('people').replaceChildren(); $('run').textContent = '';
   const code = new URLSearchParams(location.hash.slice(1)).get('invite'); let up = !!code;
   const draw = () => {
     say(up ? 'Create your account, add your resume, and see the roles that suit you.' : 'Recent roles that suit you, with the resume, email and answers ready.');
@@ -107,13 +107,17 @@ function details() {
       el('a', { cls: 'btn go', target: '_blank', rel: 'noopener', href: `https://t.me/${config.telegramBot}?start=${me.telegram_code}`, textContent: 'Open Telegram' }),
       button('Check connection', async e => { e.target.disabled = true; try { await store.ai({ action: 'telegram' }); me.telegram_chat = 'ok'; details() } catch (x) { s.textContent = x.message; e.target.disabled = false } })), s];
   })()));
+  const sh = el('input', { type: 'checkbox', id: 'share', checked: !!me.share }), shs = el('p', { cls: 'hint', role: 'status' });
+  sh.onchange = async () => { try { await store.saveMe({ share: sh.checked }); me.share = sh.checked; shs.textContent = sh.checked ? 'Your friends can now see your roles and progress.' : 'Only you can see your roles now.' } catch { sh.checked = !sh.checked; shs.textContent = 'That did not save. Try again.' } };
+  const fr = el('section', { cls: 'panel' }, el('h2', { textContent: 'Friends' }), el('label', { cls: 'check' }, sh, 'Show my roles and progress to my friends'), el('p', { cls: 'hint', textContent: 'They get a tab with your name, and your new roles are posted in the Telegram group if there is one. They never see your resume, contact details, CTC, notes or emails.' }), shs);
+  if (me.is_owner && config.telegramBot) { const s = el('p', { cls: 'hint', role: 'status', textContent: me.telegram_group ? 'The Telegram group is connected.' : '' }); fr.append(el('h3', { textContent: 'Telegram group' }), el('p', { cls: 'hint', textContent: 'Make a group with your friends in Telegram. Then add the bot from here, choose the group, and check.' }), el('div', { cls: 'row' }, el('a', { cls: 'btn', target: '_blank', rel: 'noopener', href: `https://t.me/${config.telegramBot}?startgroup=${me.telegram_code}`, textContent: 'Add bot to group' }), button('Check group', async e => { e.target.disabled = true; try { await store.ai({ action: 'group' }); me.telegram_group = 'ok'; s.textContent = 'The Telegram group is connected.' } catch (x) { s.textContent = x.message } e.target.disabled = false })), s) }
   const acc = el('section', { cls: 'panel' }, el('h2', { textContent: 'Account' }));
   if (me.is_owner) { const s = el('p', { role: 'status' }); acc.append(el('p', { cls: 'hint', textContent: 'Each invite link works for one friend. They get their own private desk.' }), el('div', { cls: 'row' }, button('Create invite link', async e => { try { const u = `${location.origin}${location.pathname}#invite=${await store.invite()}`; s.textContent = u; copy(u, e.target) } catch (x) { s.textContent = x.message } })), s) }
   let sure = false;
   acc.append(el('div', { cls: 'row' }, button('Download my data', () => download('my-dashboard.json', new Blob([JSON.stringify({ profile: { data: me.data, prefs: me.prefs, base: me.base }, jobs }, null, 1)], { type: 'application/json' }))),
     el('label', { cls: 'btn' }, 'Import data', el('input', { type: 'file', accept: '.json', hidden: true, onchange: e => bring(e.target.files[0]) })), button('Sign out', async () => { await store.signOut(); location.hash = ''; location.reload() }),
     button('Delete account', async e => { if (!sure) { sure = true; e.target.textContent = 'Delete everything for good?'; return } try { await store.remove(); location.reload() } catch { e.target.textContent = 'That did not work. Try again.' } })), el('p', { id: 'imp', cls: 'hint', role: 'status' }));
-  main.replaceChildren(f, ...[tg, acc].filter(Boolean)); bar();
+  main.replaceChildren(f, ...[tg, fr, acc].filter(Boolean)); bar();
 }
 async function bring(f) {
   try {
@@ -196,36 +200,39 @@ function addForm() {
   };
   return f;
 }
+const first = n => str(n).trim().split(/\s+/).find(w => w.length > 2) || str(n) || 'Me';
+const friend = () => board.find(b => b.user_id === person);
 function bar() {
-  const n = s => jobs.filter(j => j.stage === s).length, due = jobs.filter(j => j.stage === 'Applied' && j.followUp && j.followUp <= today()).length, ready = jobs.filter(j => j.kit && ['New', 'Shortlist'].includes(j.stage)).length;
-  say(note || `${n('New')} new ${n('New') === 1 ? 'role' : 'roles'}${ready ? `, ${ready} ready to apply` : ''}${due ? `, ${due} to follow up today` : ''}.`);
+  const f = view === 'desk' && friend(), n = s => (f ? f.jobs : jobs).filter(j => j.stage === s).length, due = jobs.filter(j => j.stage === 'Applied' && j.followUp && j.followUp <= today()).length, ready = jobs.filter(j => j.kit && ['New', 'Shortlist'].includes(j.stage)).length;
+  $('people').replaceChildren(...(board.length ? [['', first(me.data.name) + ' (me)'], ...board.map(b => [b.user_id, first(b.person)])].map(([id, t]) => el('button', { type: 'button', textContent: t, 'aria-pressed': String(view === 'desk' && person === id), on: () => { person = id; view = 'desk'; note = ''; open = null; adding = false; tab = id && !friend().jobs.some(j => j.stage === 'New') ? 'Applied' : 'New'; draw() } })) : []));
+  say(f ? `${f.person}: ${n('New')} new, ${n('Applied')} applied, ${n('Interview')} in interviews.` : note || `${n('New')} new ${n('New') === 1 ? 'role' : 'roles'}${ready ? `, ${ready} ready to apply` : ''}${due ? `, ${due} to follow up today` : ''}.`);
   $('run').textContent = run ? `Last search ${new Date(run.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. Only roles from the last 25 days are shown.` : 'The first morning search has not run yet.';
   $('tabs').replaceChildren(...STAGES.map(s => el('button', { type: 'button', 'aria-pressed': String(view === 'desk' && s === tab), on: () => { tab = s; view = 'desk'; note = ''; open = null; draw() } }, s, el('span', { textContent: n(s) }))));
 }
 function draw() {
   if (view !== 'desk') return details();
   bar();
-  const q = query.toLowerCase(), rows = jobs.filter(j => q ? `${j.company} ${j.title} ${j.city}`.toLowerCase().includes(q) : j.stage === tab)
+  const f = friend(), q = query.toLowerCase(), rows = (f ? f.jobs : jobs).filter(j => q ? `${j.company} ${j.title} ${j.city}`.toLowerCase().includes(q) : j.stage === tab)
     .sort((a, b) => !!b.kit - !!a.kit || (RANK[a.tier] ?? 1) - (RANK[b.tier] ?? 1) || str(b.posted).localeCompare(str(a.posted)));
   const listEl = el('section', { 'aria-label': 'Roles' }, rows.length ? rows.map(j => el('article', { cls: 'job', id: 'j_' + j.id },
     el('button', { type: 'button', cls: 'head', 'aria-expanded': String(open === j.id), on: () => { open = open === j.id ? null : j.id; draw() } }, el('h3', { textContent: `${j.company}: ${j.title}` }), el('span', { cls: 'tag ' + (j.kit ? 'strong' : j.tier), textContent: j.kit ? 'Kit ready' : TIER[j.tier] || '' }),
-      el('span', { cls: 'meta', textContent: [j.city, j.exp, j.posted ? 'Posted ' + nice(j.posted) : 'No posting date', q && j.stage, j.appliedOn && 'Applied ' + nice(j.appliedOn)].filter(Boolean).join(' · ') })), open === j.id && detail(j)))
-    : el('p', { cls: 'empty', textContent: q ? 'No role matches that search.' : tab === 'New' ? 'Nothing new right now. The next search runs tomorrow morning. You can widen your titles or cities under My details.' : `No roles in ${tab}.` }));
+      el('span', { cls: 'meta', textContent: [j.city, j.exp, j.posted ? 'Posted ' + nice(j.posted) : 'No posting date', q && j.stage, j.appliedOn && 'Applied ' + nice(j.appliedOn)].filter(Boolean).join(' · ') })), open === j.id && (f ? el('div', { cls: 'body' }, el('p', { cls: 'hint', textContent: `This is ${first(f.person)}’s role. Only ${first(f.person)} can change it.` }), https(j.url) && el('div', { cls: 'row' }, el('a', { cls: 'btn', href: j.url, target: '_blank', rel: 'noopener', textContent: 'Open job post' }))) : detail(j))))
+    : el('p', { cls: 'empty', textContent: q ? 'No role matches that search.' : f ? `No roles in ${tab}.` : tab === 'New' ? 'Nothing new right now. The next search runs tomorrow morning. You can widen your titles or cities under My details.' : `No roles in ${tab}.` }));
   const s = el('input', { type: 'search', id: 'q', placeholder: 'Search company, role or city', 'aria-label': 'Search roles', value: query }), foc = document.activeElement?.id === 'q' ? document.activeElement.selectionStart : null;
   s.oninput = () => { query = s.value; draw() };
-  main.replaceChildren(el('div', { cls: 'tools' }, s, button('Add a role', () => { adding = !adding; draw() }), button('My details', () => { view = 'me'; note = ''; draw() })), ...(adding ? [addForm()] : []), listEl);
+  main.replaceChildren(el('div', { cls: 'tools' }, s, !f && button('Add a role', () => { adding = !adding; draw() }), button('My details', () => { view = 'me'; note = ''; draw() })), ...(adding ? [addForm()] : []), listEl);
   if (foc != null) { s.focus(); s.setSelectionRange(foc, foc) }
 }
 async function load() {
   say('Loading your roles…');
-  try { [me, jobs, run] = await Promise.all([store.me(), store.jobs(), store.run()]) } catch { say('Your roles could not be loaded. Check your connection and reload.'); return }
+  try { [me, jobs, run, board] = await Promise.all([store.me(), store.jobs(), store.run(), store.board().catch(() => [])]) } catch { say('Your roles could not be loaded. Check your connection and reload.'); return }
   me.data ??= {}; me.prefs ??= {};
-  const j = jobs.find(x => x.id === location.hash.slice(1)); if (j) { tab = j.stage; open = j.id }
+  const j = jobs.find(x => x.id === location.hash.slice(1)); if (j) { person = ''; tab = j.stage; open = j.id }
   if (!me.data.resume && !me.base || !me.prefs.titles?.length) { view = 'me'; note = 'Welcome. Add your resume and what you are looking for.' }
   draw(); if (j) $('j_' + j.id)?.scrollIntoView();
 }
-$('foot').replaceChildren('Drafts can be wrong. Read each one before you send it, and confirm the role is still open on the company’s own site. Some listings are ', el('a', { href: 'https://www.adzuna.in', target: '_blank', rel: 'noopener', textContent: 'jobs by Adzuna' }), '.');
-addEventListener('hashchange', () => { const j = me && jobs.find(x => x.id === location.hash.slice(1)); if (j) { view = 'desk'; tab = j.stage; open = j.id; draw(); $('j_' + j.id)?.scrollIntoView() } });
-document.addEventListener('visibilitychange', async () => { if (!document.hidden && me && view === 'desk' && !busy && !adding && !main.contains(document.activeElement)) try { jobs = await store.jobs(); draw() } catch { } });
+$('foot').textContent = 'Drafts can be wrong. Read each one before you send it, and confirm the role is still open on the company’s own site.';
+addEventListener('hashchange', () => { const j = me && jobs.find(x => x.id === location.hash.slice(1)); if (j) { view = 'desk'; person = ''; tab = j.stage; open = j.id; draw(); $('j_' + j.id)?.scrollIntoView() } });
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && me && view === 'desk' && !busy && !adding && !main.contains(document.activeElement)) try { [jobs, board] = await Promise.all([store.jobs(), store.board()]); draw() } catch { } });
 if (!store.ready) { say('This site is not set up yet. Add the Supabase values to config.js, or open the demo.'); main.replaceChildren(el('p', { cls: 'empty' }, el('a', { cls: 'btn go', href: '?demo', textContent: 'Open the demo' }))) }
 else if (await store.session()) await load(); else auth();
