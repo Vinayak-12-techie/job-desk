@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job application desk</title>
+<meta name="description" content="Finds recent roles that suit you each morning and prepares the resume, email and answers for each one.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#b8f5d0" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#12241a" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header><div class="w"><h1>Job application desk</h1><p id="today" aria-live="polite"></p><p id="run"></p><nav id="tabs" aria-label="Stages"></nav></div></header>
+<main class="w" id="main"></main>
+<footer class="w"><p id="foot"></p></footer>
+<noscript><p class="w">This page needs JavaScript.</p></noscript>
+<script src="vendor/supabase.js" defer></script>
+<script type="module" src="app.js"></script>
+</body></html>
