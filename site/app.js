@@ -151,13 +151,21 @@ async function savePdf(j) {
 }
 const piece = (h, t, ...more) => { if (!t) return null; const b = button('Copy', () => copy(t, b)); b.setAttribute('aria-label', 'Copy ' + h); return el('div', { cls: 'piece' }, el('div', { cls: 'top' }, el('h4', { textContent: h }), ...more, b), el('p', { textContent: t })) };
 const sign = () => `\n\nRegards,\n${[me.data.name, me.data.phone].filter(Boolean).join('\n')}`;
+/** Opens Hunter in the person's own account, for the company's domain. */
+function finder(j) {
+  const own = d => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(d || '') && !/(gmail|yahoo|outlook|hotmail)\./i.test(d) ? d.toLowerCase() : '';
+  const d = own(j.kit.domain) || own(str(j.kit.email?.to).split('@')[1]), c = d && button('Copy domain', () => copy(d, c), 'link');
+  return el('details', {}, el('summary', { textContent: 'Find an HR or recruiter email' }), el('div', { cls: 'mail' },
+    el('div', { cls: 'row' }, el('a', { cls: 'btn', target: '_blank', rel: 'noopener', href: d ? 'https://hunter.io/search/' + d : 'https://hunter.io/domain-search', textContent: d ? `Search ${d} on Hunter` : 'Open Hunter' }), c),
+    el('p', { cls: 'hint', textContent: 'Uses your own free Hunter account (50 searches a month). Filter by HR. Prefer addresses like careers@ or hr@, then one recruiter. Pick one marked Valid that shows where it was published, and paste it in To. Skip guessed ones: they bounce, and bounces push your later emails to spam.' })));
+}
 function mail(j) {
   const k = j.kit.email || {}; if (k.skip) return piece('Email', str(k.note) || 'This company does not take applications by email.');
   const sig = str(k.body).includes(me.data.name) ? '' : sign(), v = drafts[j.id] ??= { to: str(k.to), subject: str(k.subject), body: str(k.body) + sig };
   const inp = (l, key, o) => { const n = field(l, 'm_' + key, { ...o, value: v[key] }); n.querySelector('input,textarea').oninput = e => v[key] = e.target.value; return n };
   const m = el('p', { cls: 'hint', role: 'status', textContent: [k.note, k.src && https(k.src) ? 'Source: ' + k.src : ''].filter(Boolean).join(' ') });
   const c = button('Copy', () => copy(`Subject: ${v.subject}\n\n${v.body}`, c));
-  return el('div', { cls: 'piece mail' }, el('h4', { textContent: 'Email' }), inp('To', 'to', { type: 'email', placeholder: 'No address in the post. Add one if you have it.' }), inp('Subject', 'subject'), inp('Message', 'body', { tag: 'textarea', rows: 9 }),
+  return el('div', { cls: 'piece mail' }, el('h4', { textContent: 'Email' }), inp('To', 'to', { type: 'email', placeholder: 'No address in the post. Add one if you have it.' }), finder(j), inp('Subject', 'subject'), inp('Message', 'body', { tag: 'textarea', rows: 9 }),
     el('div', { cls: 'row' }, button('Download PDF and open Gmail', async () => {
       const again = jobs.find(o => o.id !== j.id && o.mailedTo && o.mailedTo === v.to.trim().toLowerCase() && Date.now() - Date.parse(o.mailedOn) < 14 * 864e5);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.to.trim())) { m.textContent = 'Add one email address first.'; return }
