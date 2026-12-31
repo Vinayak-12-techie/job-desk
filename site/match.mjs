@@ -129,6 +129,7 @@ export function basicKit(job, base) {
       projects: order(pr, words, p => p.name + ' ' + (p.bullets || []).join(' ')).map(i => ({ i, b: order(pr[i].bullets || [], words, b => b) })),
     },
     email: { to, note: to ? 'This address is printed in the job post.' : '', subject: `Application for ${job.title}`, body: `Hello,\n\nI would like to apply for the ${job.title} role at ${job.company}. ${now}The role asks for ${top}, which I work with.\n\nMy resume is attached. I would be glad to talk if it looks like a match.` },
+    connect: `Hi [Name], I saw the ${String(job.title).slice(0, 60)} role at ${String(job.company).slice(0, 40)}. Could I ask you one quick question about the team?`,
     referral: `Hi [Name], I am applying for the ${job.title} role at ${job.company}. My background covers ${top}. Would you be open to referring me? I can send my resume and the job link.`,
     answers: [], missing: [],
   };
