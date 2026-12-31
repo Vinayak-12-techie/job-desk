@@ -36,3 +36,4 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 @media(max-width:600px){.tools input{flex-basis:100%}.tools button{flex:1;justify-content:center}}
 .check{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:400;min-height:44px}.check input{width:22px;height:22px;min-height:0;flex:none}
 #people+nav{margin-top:14px}#people:empty+nav{margin-top:22px}
+.ask{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.ask .hint{flex:1 1 240px}
