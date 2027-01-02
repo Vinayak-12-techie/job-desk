@@ -10,6 +10,12 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v5
+      # New file addresses on every release, so browsers never mix old and new files.
+      - run: |
+          v=${GITHUB_SHA::8}
+          sed -i -E "s#(href=\"style\.css|src=\"app\.js)\"#\1?v=$v\"#" site/index.html
+          sed -i -E "s#'\./(config|match|resume|store|fun)\.(js|mjs)'#'./\1.\2?v=$v'#g" site/app.js site/store.js
+          test "$(grep -c "?v=$v" site/index.html)" -ge 2 && grep -q "fun.js?v=$v" site/app.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with: { path: site }
