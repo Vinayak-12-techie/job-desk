@@ -2,7 +2,7 @@ import config from './config.js';
 import { pick, prefsOf, basicKit, keyOf, match, today, list } from './match.mjs';
 import { makePdf, full, plain, fileName } from './resume.mjs';
 import { openStore } from './store.js';
-import { line, toast, confetti, glide, spicy, setSpicy } from './fun.js';
+import { line, toast, quip, confetti, glide, spicy, setSpicy } from './fun.js';
 
 const $ = i => document.getElementById(i), main = $('main');
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) { if (a === 'cls') e.className = p[a]; else if (a === 'on') e.onclick = p[a]; else if (a in e) e[a] = p[a]; else e.setAttribute(a, p[a]) } e.append(...k.flat().filter(x => x != null && x !== false)); return e };
@@ -19,7 +19,7 @@ const say = (t, n = '') => { $('today').textContent = t; $('note').textContent =
 const ago = (d, to = today()) => d ? Math.round((Date.parse(to) - Date.parse(d)) / 864e5) : null, howLong = n => n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
 const button = (textContent, on, cls = '') => el('button', { type: 'button', textContent, cls, on });
 const field = (label, id, o = {}, hint) => el('label', {}, label, hint && el('small', { textContent: hint }), el(o.tag || 'input', { id, ...o }));
-const copy = (t, b) => navigator.clipboard.writeText(t).then(() => { const o = b.textContent; b.textContent = 'Copied'; setTimeout(() => b.textContent = o, 1500) }).catch(() => { b.textContent = 'Select the text to copy' });
+const copy = (t, b) => navigator.clipboard.writeText(t).then(() => { quip('copy', .6); const o = b.textContent; b.textContent = 'Copied'; setTimeout(() => b.textContent = o, 1500) }).catch(() => { b.textContent = 'Select the text to copy' });
 
 /* ---------- sign in ---------- */
 function auth() {
@@ -149,20 +149,20 @@ function move(j, s) {
   if (reply || s === 'Closed') p.followUp = '';
   save(j, p, true);
   const l = { Applied: 'applied', Interview: 'interview', Offer: 'offer', Rejected: 'rejected', Closed: 'skip' }[s];
-  toast(l ? line(l) : `Moved to ${s}.`, () => { const now = jobs.find(x => x.id === id); if (now) save(now, old, true) });
+  toast(l ? line(l) : `Moved to ${s}.`, () => { const now = jobs.find(x => x.id === id); if (now) save(now, old, true) }, l);
   if (s === 'Applied') confetti(40); if (s === 'Interview') confetti(110); if (s === 'Offer') confetti(260);
 }
 async function pack(j) {
   if (!me.base) { errs[j.id] = 'Your resume has not been read yet. That happens in the next search, at 7 AM or 6 PM.'; draw(); return }
   busy = j.id; delete errs[j.id]; draw(); const basic = basicKit(j, me.base); let kit = basic;
   if (config.ai) try { kit = (await store.ai({ action: 'kit', id: j.id, basic })).kit } catch (x) { errs[j.id] = `${x.message} This kit was made without AI, from your own wording.` }
-  delete drafts[j.id]; const er = errs[j.id]; busy = ''; await save(j, { kit, kitOn: today() }); if (er) { errs[j.id] = er; draw() }
+  delete drafts[j.id]; const er = errs[j.id]; busy = ''; await save(j, { kit, kitOn: today() }); if (er) { errs[j.id] = er; draw() } else quip('kit');
 }
 const script = s => new Promise((ok, no) => { if (document.querySelector(`script[src="${s}"]`)?.done) return ok(); const e = el('script', { src: s }); e.onload = () => { e.done = true; ok() }; e.onerror = no; document.head.append(e) });
 const download = (name, blob) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) };
 async function savePdf(j) {
   try { await Promise.all([script('vendor/jspdf.umd.min.js'), script('fonts.js')]);
-    download(fileName(me.data, j?.company), new Blob([makePdf({ jsPDF: jspdf.jsPDF, LM, me: me.data, resume: j ? full(j.kit, me.base) : me.base })], { type: 'application/pdf' }));
+    download(fileName(me.data, j?.company), new Blob([makePdf({ jsPDF: jspdf.jsPDF, LM, me: me.data, resume: j ? full(j.kit, me.base) : me.base })], { type: 'application/pdf' })); quip('pdf');
   } catch { if (j) { errs[j.id] = 'The PDF could not be made. Reload the page and try again.'; draw() } }
 }
 const piece = (h, t, ...more) => { if (!t) return null; const b = button('Copy', () => copy(t, b)); b.setAttribute('aria-label', 'Copy ' + h); return el('div', { cls: 'piece' }, el('div', { cls: 'top' }, el('h4', { textContent: h }), ...more, b), el('p', { textContent: t })) };
@@ -214,7 +214,7 @@ function detail(j) {
   b.append(el('div', { cls: 'row' }, https(j.url) && el('a', { cls: k && live ? 'btn go' : 'btn', href: j.url, target: '_blank', rel: 'noopener', textContent: 'Open application' }),
     live && el('button', { type: 'button', cls: k ? '' : 'go', disabled: !!busy, textContent: busy === j.id ? 'Preparing kit…' : k ? 'Rebuild kit' : 'Prepare kit', on: () => pack(j) }),
     live && button('Mark applied', () => move(j, 'Applied')), live && button('Skip', () => move(j, 'Closed')),
-    sent && button('Got an interview', () => move(j, 'Interview'), 'go'), sent && button('Rejected', () => move(j, 'Rejected')), sent && j.followUp && button('Followed up', () => { save(j, { followUp: later(7) }); toast('Next follow-up in 7 days.') }), s));
+    sent && button('Got an interview', () => move(j, 'Interview'), 'go'), sent && button('Rejected', () => move(j, 'Rejected')), sent && j.followUp && button('Followed up', () => { save(j, { followUp: later(7) }); toast(line('follow'), null, 'follow') }), s));
   const parts = { Overview: [el('div', { cls: 'two' }, [['Why it fits', j.fit], ['Gaps', j.gap], ['What they ask for', j.needs]].filter(x => x[1]).map(([h, t]) => el('div', {}, el('h4', { textContent: h }), el('p', { textContent: t })))),
     k && arr(k.missing).length && el('p', { cls: 'warn', textContent: 'Not shown in your resume: ' + k.missing.join('; ') })] };
   if (sent) parts['Follow-up'] = [piece('Follow-up message', `Hi [Name], I applied for the ${j.title} role at ${j.company}${j.appliedOn ? ` on ${nice(j.appliedOn)}` : ''}. I am still very interested. Is there any update on my application, or anything else you need from me?`), people(j)];
@@ -259,12 +259,12 @@ const LENS = {
 function bar() {
   const f = view === 'desk' && friend(), all = f ? f.jobs : jobs, of = s => all.filter(j => j.stage === s), n = s => of(s).length, c = k => jobs.filter(LENS[k][1]).length;
   const go = fn => () => { fn(); note = ''; open = null; adding = false; fresh = true; glide(draw) };
-  $('people').replaceChildren(...(board.length ? [['', first(me.data.name) + ' (me)'], ...board.map(b => [b.user_id, first(b.person)])].map(([id, t]) => el('button', { type: 'button', textContent: t, 'aria-pressed': String(view === 'desk' && person === id), on: go(() => { person = id; view = 'desk'; lens = ''; tab = id && !friend().jobs.some(j => j.stage === 'New') ? 'Applied' : 'New' }) })) : []));
+  $('people').replaceChildren(...(board.length ? [['', first(me.data.name) + ' (me)'], ...board.map(b => [b.user_id, first(b.person)])].map(([id, t]) => el('button', { type: 'button', textContent: t, 'aria-pressed': String(view === 'desk' && person === id), on: go(() => { if (id && id !== person) quip('friend'); person = id; view = 'desk'; lens = ''; tab = id && !friend().jobs.some(j => j.stage === 'New') ? 'Applied' : 'New' }) })) : []));
   const sp = el('input', { type: 'checkbox', checked: spicy() }); sp.onchange = () => { setSpicy(sp.checked); joke = line('hero'); draw() };
   $('top').replaceChildren(el('label', { cls: 'check' }, sp, '18+ jokes'), button(view === 'desk' ? 'My details' : 'Back to roles', () => { view = view === 'desk' ? 'me' : 'desk'; note = ''; fresh = true; draw() }));
   const s = (x, w) => `${x} ${w}${x === 1 ? '' : 's'}`, r = c('ready'), d = c('due');
   say(f ? `${first(f.person)} has applied to ${s(f.jobs.filter(j => j.appliedOn).length, 'role')}` : view !== 'desk' ? 'My details' : r && d ? `${s(r, 'role')} ready to send, ${d} to follow up` : r ? `${s(r, 'role')} ready to send` : d ? `${s(d, 'role')} to follow up today` : n('New') ? `${s(n('New'), 'new role')} to look at` : 'You are all caught up', note);
-  joke ||= line('hero'); $('joke').replaceChildren(...(f || view !== 'desk' ? [] : [el('button', { type: 'button', cls: 'joke', title: 'Show another', textContent: joke, on: () => { joke = line('hero'); bar() } })]));
+  joke ||= line('hero'); $('joke').replaceChildren(...(f || view !== 'desk' ? [] : [el('button', { type: 'button', cls: 'joke', title: 'Show another', textContent: joke, lang: spicy() ? 'hi-Latn' : 'en', on: () => { joke = line('hero'); bar(); document.querySelector('.joke').classList.add('flip'); confetti(10, 60 + Math.random() * 200, $('joke').getBoundingClientRect().top) } })]));
   $('run').textContent = `Each dot is a role. Mint dots are strong fits. ${run ? `Last search ${new Date(run.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'The first search has not run yet.'}`;
   $('tabs').replaceChildren(...STAGES.filter(x => !(f && x === 'Rejected')).map(x => { const l = of(x).sort((a, b) => (RANK[b.tier] ?? 1) - (RANK[a.tier] ?? 1)), more = l.length - 30;
     return el('button', { type: 'button', cls: 'col', 'aria-pressed': String(view === 'desk' && !lens && !query && x === tab), 'aria-label': `${x}, ${l.length}`, on: go(() => { tab = x; view = 'desk'; lens = ''; query = '' }) },
@@ -291,7 +291,7 @@ function draw() {
   const f = friend(), q = query.toLowerCase(), rows = (f ? f.jobs : jobs).filter(j => q ? `${j.company} ${j.title} ${j.city}`.toLowerCase().includes(q) : lens && !f ? LENS[lens][1](j) : j.stage === tab)
     .sort((a, b) => (tab === 'Applied' && !q ? str(b.appliedOn).localeCompare(str(a.appliedOn)) : 0) || !!b.kit - !!a.kit || (RANK[a.tier] ?? 1) - (RANK[b.tier] ?? 1) || str(b.posted).localeCompare(str(a.posted)));
   const listEl = el('section', { 'aria-label': 'Roles', cls: 'list' + (fresh ? ' in' : '') }, rows.length ? rows.map((j, i) => { const a = ago(j.posted), on = open === j.id, card = el('article', { cls: 'job' + (on ? ' on' : ''), id: 'j_' + j.id, 'data-job': j.id },
-    el('button', { type: 'button', cls: 'head', 'aria-expanded': String(on), on: () => { open = on ? null : j.id; seg = 'Overview'; opened = open; draw(); $('j_' + j.id)?.querySelector('.head').focus({ preventScroll: true }) } }, el('span', { cls: 'mono m' + hue(j.company), 'aria-hidden': 'true', textContent: (str(j.company).match(/[\p{L}\d]/u)?.[0] || '?').toUpperCase() }),
+    el('button', { type: 'button', cls: 'head', 'aria-expanded': String(on), on: () => { open = on ? null : j.id; seg = 'Overview'; opened = open; if (open) quip('open', .35); draw(); $('j_' + j.id)?.querySelector('.head').focus({ preventScroll: true }) } }, el('span', { cls: 'mono m' + hue(j.company), 'aria-hidden': 'true', textContent: (str(j.company).match(/[\p{L}\d]/u)?.[0] || '?').toUpperCase() }),
       el('span', { cls: 'names' }, el('h3', { textContent: j.title }), el('span', { cls: 'co', textContent: j.company }), el('span', { cls: 'meta', textContent: [j.city, j.exp, a == null ? 'No posting date' : `Posted ${howLong(a)}`, (q || lens) && j.stage, j.appliedOn && `Applied ${howLong(ago(j.appliedOn))}`].filter(Boolean).join(' · ') })),
       el('span', { cls: 'tags' }, j.kit && ['New', 'Shortlist'].includes(j.stage) && el('span', { cls: 'tag kit', textContent: 'Kit ready' }), TIER[j.tier] && el('span', { cls: 'tag ' + j.tier, textContent: TIER[j.tier] }))),
     on && (f ? el('div', { cls: 'body' }, el('p', { cls: 'hint', textContent: `This is ${first(f.person)}’s role. Only ${first(f.person)} can change it.` }), https(j.url) && el('div', { cls: 'row' }, el('a', { cls: 'btn', href: j.url, target: '_blank', rel: 'noopener', textContent: 'Open job post' }))) : detail(j)));
